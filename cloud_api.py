@@ -82,6 +82,13 @@ def push(token,version):
     return True
 
 
+def verify_messaging():
+    """Validate FCM authorization without delivering a message."""
+    from firebase_admin import messaging
+    probe=messaging.Message(topic='cyberguard-config-check',data={'type':'CONFIG_CHECK'})
+    messaging.send(probe,dry_run=True,app=firebase())
+
+
 def deliver():
     with closing(db()) as conn:
         job=conn.execute("""select o.*,d.token from outbox o join devices d on o.device=d.id
@@ -116,7 +123,17 @@ async def worker():
 
 @asynccontextmanager
 async def lifespan(app):
+    if os.getenv('RENDER')=='true':
+        if len(os.getenv('CLOUD_INTELLIGENCE_API_KEY',''))<32:
+            raise RuntimeError('Missing server authentication configuration')
+        if not os.path.ismount('/data') or not os.path.realpath(os.getenv('INTELLIGENCE_DB','')).startswith('/data/'):
+            raise RuntimeError('Persistent /data mount required')
     migrate()
+    if delivery_enabled():
+        try:
+            await asyncio.to_thread(verify_messaging)
+        except Exception:
+            raise RuntimeError('FCM validation failed. Check the mounted credential and permissions.') from None
     task=asyncio.create_task(worker())
     try:
         yield
@@ -131,7 +148,9 @@ limits={}
 
 @app.middleware('http')
 async def guard(request:Request,call_next):
-    if request.url.path!='/healthz' and request.url.scheme!='https' and request.client.host not in ('127.0.0.1','::1','testclient'):
+    render_tls=(os.getenv('RENDER')=='true' and request.url.hostname==os.getenv('RENDER_EXTERNAL_HOSTNAME')
+                and request.headers.get('x-forwarded-proto','').split(',')[-1].strip()=='https')
+    if request.url.path!='/healthz' and not render_tls and request.url.scheme!='https' and request.client.host not in ('127.0.0.1','::1','testclient'):
         return JSONResponse({'error':'HTTPS required'},400)
     minute=int(time.time()/60)
     if minute not in limits:

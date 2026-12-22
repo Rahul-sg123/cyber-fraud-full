@@ -43,6 +43,20 @@ class Integration(unittest.TestCase):
             self.assertEqual(client.post(api.MOBILE+'/devices/register',
                                          json={'fcm_token':'x'*64}).status_code,403)
 
+    def test_messaging_preflight(self):
+        env={'INTELLIGENCE_DB':str(self.path.parent/'firebase.db'),
+             'FIREBASE_ANDROID_APP_ID':'1:484439069672:android:e367c2c96f1010da1a4a5d',
+             'FCM_DELIVERY_ENABLED':'true'}
+        with patch.dict(os.environ,env), patch('cloud_api.firebase',return_value=None), patch('firebase_admin.messaging.send') as send:
+            with TestClient(api.app) as client:
+                self.assertEqual(client.get('/healthz').status_code,200)
+                send.assert_called_once()
+                self.assertTrue(send.call_args.kwargs['dry_run'])
+            send.side_effect=ValueError('invalid credentials')
+            with self.assertRaisesRegex(RuntimeError,'FCM validation failed'):
+                with TestClient(api.app):
+                    pass
+
     def test_broadcast(self):
         env={'CLOUD_INTELLIGENCE_API_KEY':'a'*40,'CLOUD_INTELLIGENCE_API_URL':'https://local.test',
              'INTELLIGENCE_PUBLISHING_ENABLED':'true','INTELLIGENCE_DB':str(self.path.parent/'cloud.db')}

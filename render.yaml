@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: cyberguard-intelligence-api
+    runtime: docker
+    region: singapore
+    branch: main
+    plan: starter
+    numInstances: 1
+    dockerfilePath: ./Dockerfile.intelligence
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    disk:
+      name: cyberguard-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: INTELLIGENCE_DB
+        value: /data/intelligence.db
+      - key: CLOUD_INTELLIGENCE_API_KEY
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        value: cyberguard-intelligence
+      - key: FIREBASE_PROJECT_NUMBER
+        value: "484439069672"
+      - key: FIREBASE_ANDROID_APP_ID
+        value: "1:484439069672:android:e367c2c96f1010da1a4a5d"
+      - key: FIREBASE_SERVICE_ACCOUNT_PATH
+        value: /etc/secrets/firebase-service-account.json
+      - key: FCM_DELIVERY_ENABLED
+        value: "false"

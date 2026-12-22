@@ -14,6 +14,12 @@ Open the investigator dashboard → CyberGuard Threat Intelligence. The connecti
 
 Keep FCM_DELIVERY_ENABLED=false during website-only setup. When Android is ready, set FIREBASE_ANDROID_APP_ID using the actual registration under this project, configure a server identity, and set FCM_DELIVERY_ENABLED=true in the cloud service. Restart it. The worker requires both the switch and a matching Android app ID. With a managed Google identity, leave FIREBASE_SERVICE_ACCOUNT_PATH empty to use Application Default Credentials. Otherwise mount the matching project's private credential as described below. Never put credentials into the website repository. Keep publication disabled until the public API endpoint and publisher access are configured.
 
+## Render deployment
+
+The existing Android registration is `1:484439069672:android:e367c2c96f1010da1a4a5d`. Use render.yaml for a single paid service with a 1 GB persistent disk. If a service already exists, apply the same settings there instead of creating a duplicate. Provide CLOUD_INTELLIGENCE_API_KEY privately from the website environment. Mount the dedicated matching service-account credential as a Render secret file named firebase-service-account.json. Do not put credentials in Git.
+
+Check /healthz and the authenticated connection status before updating the website API origin. Enable FCM_DELIVERY_ENABLED only after provisioning the secret. On activation, the worker starts only after an FCM dry run succeeds. This validates server authorization without sending a notification. Test actual delivery separately on a registered staging phone. Keep the deployment configuration consistent with the verified setting on subsequent Blueprint syncs.
+
 ## Website and evidence
 
 Use Python 3.11. Start from README.md, install the updated requirements, and run the following from the repository root. The model download is a one-time setup on each website host.
