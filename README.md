@@ -11,7 +11,7 @@ With Python 3.11 and Git available, run these from the project directory. The fi
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements-cyberguard.txt
-.\.venv\Scripts\python cyberguard.py
+.\run.cmd
 ```
 
 Open [CyberGuard](http://127.0.0.1:5173). The local server binds to loopback. The first launch seeds cyberguard.db. Subsequent launches retain changes. Restarting signs out existing sessions unless CG_SECRET is set to a stable random secret.

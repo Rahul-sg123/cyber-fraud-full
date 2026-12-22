@@ -4,11 +4,10 @@
 
 The [Firebase console](https://console.firebase.google.com/project/cyberguard-intelligence/settings/cloudmessaging) shows project ID `cyberguard-intelligence`, sender/project number `484439069672` and Cloud Messaging HTTP v1 enabled. No Firebase web app is needed for server-side publishing. The project number is not an Android app ID.
 
-For local staging, start the API and website in separate terminals from the project root. The ignored local .env provides a matching server key, local API origin and disabled publishing. Never commit that file.
+For local staging, start both services from the project root. Press Ctrl+C once to stop both. Keep the local .env file private.
 
 ```powershell
-.\.venv\Scripts\python -m uvicorn cloud_api:app --host 127.0.0.1 --port 8080 --workers 1
-.\.venv\Scripts\python cyberguard.py
+.\run.cmd
 ```
 
 Open the investigator dashboard → CyberGuard Threat Intelligence. The connection panel uses authenticated GET /api/v1/intelligence/connection-status to show the API's configured project, global version, registered device count, queue depth and delivery switch. It does not prove Firebase delivery. GET /healthz only checks the API and database.
