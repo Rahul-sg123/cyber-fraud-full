@@ -1,0 +1,36 @@
+<div class="visual-answer" id="answer">
+<small>{{c.id}} · {{c.status}} · Synthetic records</small>
+<h3>{{question}}</h3>
+{% if filter_labels %}<p>Applied filters · {{filter_labels|join(' · ')}}</p>{% endif %}
+{% if visual_note %}<p>{{visual_note}}</p>{% endif %}
+{% if show_flow %}{% include 'flow.html' %}{% endif %}
+{% if chart %}
+<h3>{{chart.title}}</h3>
+{% set colors=['#326b98','#188477','#b97728','#7857a3','#be5265','#517585','#96664d'] %}
+{% if chart.type=='pie' %}
+<div class="pie">
+<svg viewBox="0 0 120 120" role="img" aria-label="{{chart.title}}">
+{% for p in points %}<circle cx="60" cy="60" r="45" pathLength="100" fill="none" stroke="{{colors[loop.index0 % 7]}}" stroke-width="25" stroke-dasharray="{{p.share}} {{100-p.share}}" stroke-dashoffset="{{-p.offset}}" transform="rotate(-90 60 60)" stroke-linecap="butt"><title>{{p.label}} · {{p.value}}</title></circle>{% endfor %}
+</svg><div>{% for p in points %}<div><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6" fill="{{colors[loop.index0 % 7]}}" stroke="none"/></svg> {{p.label}} · {{p.value}} · {{'%.1f'|format(p.share)}}%</div>{% endfor %}</div></div>
+{% else %}
+<div class="scroll"><svg class="plot" width="{{plot_width}}" viewBox="0 0 {{plot_width}} 300" role="img" aria-label="{{chart.title}}">
+{% for y in [55,101,147,194,240] %}<path d="M60 {{y}} H{{plot_width-50}}" stroke="#dde7ef"/>{% endfor %}
+<text x="40" y="245">0</text>
+{% if chart.type in ['line','area'] %}
+<polyline points="{% if chart.type=='area' %}{{points[0].x}},240 {% endif %}{% for p in points %}{{p.x}},{{p.y}} {% endfor %}{% if chart.type=='area' %}{{points[-1].x}},240{% endif %}" fill="{{'#deedf8' if chart.type=='area' else 'none'}}" stroke="#326b98" stroke-width="3"/>
+{% endif %}
+{% for p in points %}
+<g><title>{{p.label}} · {{p.value}}</title>
+{% if chart.type in ['bar','histogram'] %}<rect x="{{p.x-32}}" y="{{p.y}}" width="64" height="{{240-p.y}}" rx="4" fill="#326b98"/>
+{% else %}<circle cx="{{p.x}}" cy="{{p.y}}" r="6" fill="#326b98"/>{% endif %}
+<text x="{{p.x}}" y="{{p.y-15}}" font-weight="bold">{{p.value}}</text>
+<text x="{{p.x}}" y="268">{{p.label}}</text></g>{% endfor %}
+</svg></div>
+{% endif %}
+{% endif %}
+{% if data_table %}<h3>{{table_title}}</h3>
+<div class="scroll"><table><thead><tr>{% for col in data_table.columns %}<th scope="col">{{col}}</th>{% endfor %}</tr></thead><tbody>
+{% for row in data_table.rows %}<tr>{% for col in data_table.columns %}<td>{{'₹{:,.2f}'.format(row[col]) if 'INR' in col else row[col]}}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div>{% endif %}
+{% if audit_rows %}{% include 'audit.html' %}{% endif %}
+</div>

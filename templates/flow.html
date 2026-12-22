@@ -1,0 +1,5 @@
+{% include 'network.html' %}
+<form method="post">{{fields()}}
+{% if tab=='flow' and pending %}<h3>Increase risk by 5 points</h3><p>Only select accounts you confirmed were involved. Scores apply across cases and stop at 100.</p>
+<div class="suggest">{% for k,a in nodes.items() if a.kind in ['Recipient','Linked'] and a.risk<100 %}<label class="check"><input type="checkbox" name="account" value="{{k}}">{{k}}</label>{% endfor %}</div>
+<label>Evidence for selection<input name="reason" required maxlength="500"></label><button name="action" value="risk">Save risk changes</button> &nbsp; <a href="?tab=review">Continue to investigation →</a>{% endif %}</form>

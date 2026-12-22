@@ -1,0 +1,77 @@
+{% extends 'base.html' %}{% block content %}
+{% macro fields() %}{{csrf()}}<input type="hidden" name="version" value="{{c.version}}">{% endmacro %}
+{% set pending=c.status=='Pending' %}
+<a href="/">← Complaints</a>
+<div class="row heading"><div><small>{{c.id}} · {{c.stamp.replace('T',' ')}} IST</small><h1>{{c.title}}</h1></div><span class="badge {{c.status}}">{{c.status}}</span></div>
+<section class="summary"><div class="fields">
+<div><small>Victim</small><strong>{{c.name}}</strong>{{c.owner}} · {{c.phone}}</div>
+<div><small>Disputed transfer</small><strong>{{c.amount|money}}</strong>{{c.src}} → {{c.dst}}</div></div>
+<details {{'open' if not g.staff}}><summary>Complaint details</summary><p class="copy">{{c.description}}</p></details>
+{% if c.message %}<h3>Investigator message</h3><p class="copy">{{c.message}}</p>{% endif %}</section>
+{% if g.staff %}
+<nav class="tabs">{% for key,label in [('verify','Verify transaction'),('flow','Money flow'),('ai-assistant','AI-assistant'),('review','Investigation'),('logs','Case log')] %}
+<a class="{{'active' if tab==key}}" href="?tab={{key}}">{{label}}</a>{% endfor %}</nav>
+<section>
+{% if tab=='verify' %}
+<div id="ledger" class="row" data-revision="{{revision}}"><h2>Transaction verification</h2>
+<nav><a class="{{'active' if not query}}" href="?tab=verify#ledger">All transactions</a>
+<a href="{{url_for('detail',cid=c.id,src=c.src,day=c.stamp[:10],_anchor='ledger')}}">Victim account on incident date</a></nav></div>
+<p>Search either side of a transfer. Leave any field blank to include all values. Times are in IST.</p>
+<form class="filters" action="#ledger" method="get">
+<label>Account ID<input name="src" placeholder="Any account" value="{{src}}"></label>
+<label>Reference<input name="ref" placeholder="Case or transfer ID" value="{{ref}}"></label>
+<label>Date<input type="date" name="day" value="{{day}}"></label>
+<label>From<input type="time" name="start" value="{{start}}"></label>
+<label>To<input type="time" name="end" value="{{end}}"></label>
+<button>Apply filters</button></form>
+<div id="ledger-results">
+<div class="row ledger-page"><h3>Reported transactions ({{reports|length}})</h3>
+<small role="status" id="sync-status">Live · Complaint records</small></div>
+{% if reports %}
+<div class="scroll reports"><table aria-label="Reported transactions">
+<thead><tr><th>Complaint</th><th>From</th><th>To</th><th>Amount</th><th>Incident (IST)</th><th>Case status</th><th>Evidence</th><th>Updated (IST)</th></tr></thead>
+<tbody>{% for r in reports %}<tr class="{{'matched' if r.id==c.id}}">
+<td>{% if r.id==c.id %}<b>{{r.id}}</b><div>Current case</div>{% else %}<a href="{{url_for('detail',cid=r.id)}}">{{r.id}}</a>{% endif %}</td>
+<td>{{r.src}}</td><td>{{r.dst}}</td><td>{{r.amount|money}}</td>
+<td>{{r.stamp[:10]}}<div>{{r.stamp[11:]}}</div></td><td><span class="badge {{r.status}}">{{r.status}}</span></td>
+<td>{{r.verified or 'Unverified'}}</td><td>{{(r.updated or '—')[:10]}}<div>{{(r.updated or '')[11:19]}}</div></td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p>No complaints match these filters.</p>{% endif %}
+<h3 class="bank-heading">Bank transactions</h3>
+{% macro pager() %}
+<div class="row ledger-page"><b>{{found}} of {{total}} transactions · Synthetic ledger</b>
+{% if pages>1 %}<nav>
+{% if page>1 %}<a href="{{url_for('detail',cid=c.id,page=page-1,_anchor='ledger',**query)}}">← Previous</a>{% endif %}
+Page {{page}} of {{pages}}
+{% if page<pages %}<a href="{{url_for('detail',cid=c.id,page=page+1,_anchor='ledger',**query)}}">Next →</a>{% endif %}
+</nav>{% endif %}</div>
+{% endmacro %}
+{{pager()}}
+{% if not has_match %}<p class="notice">No independent bank transfer in these results matches the current complaint. A reported transfer alone cannot verify fraud. {% if query %}<a href="?tab=verify#ledger">Clear filters</a>{% endif %}</p>
+{% else %}<p>Case matches appear first. Check both accounts, amount and time before confirming fraud.</p>{% endif %}
+<div class="scroll"><table><thead><tr><th>Reference</th><th>From</th><th>To</th><th>Amount</th><th>Date and time</th><th>Evidence</th></tr></thead><tbody>
+{% for t in transfers %}<tr class="{{'matched' if matches(c,t)}}"><td>{{t.id}}<div>{{t.category}}</div></td><td>{{t.src}}<div>{{t.origin}}</div></td><td>{{t.dst}}<div>{{t.target}}</div></td><td>{{t.amount|money}}</td><td>{{t.stamp[:10]}}<div>{{t.stamp[11:]}} IST</div></td>
+<td>{% if c.verified==t.id %}<a href="?tab=flow">Verified →</a>{% elif pending and not c.verified and matches(c,t) %}
+<form method="post">{{fields()}}<input type="hidden" name="ref" value="{{t.id}}"><button name="action" value="verify">Confirm fraud →</button></form>{% else %}No match{% endif %}</td></tr>
+{% else %}<tr><td colspan="6">No bank entries in this window. Adjust the filters or record your findings in Investigation.</td></tr>{% endfor %}</tbody></table></div>
+{% if pages>1 %}{{pager()}}{% endif %}
+</div>
+{% elif tab=='flow' %}
+<h2>Money flow</h2>{% if not c.verified %}<p>Verify the reported transfer to unlock this graph.</p><a href="?tab=verify">Review transactions →</a>{% else %}
+{% include 'flow.html' %}{% endif %}
+{% elif tab=='ai-assistant' %}
+<h2>AI-assistant</h2><p>WebMind · Local evidence search for {{c.id}}. Shared account references are leads only.</p>
+<p>Try “Graph transfers above ₹1,000”, “Table of ATM withdrawals”, “Top 5 risk scores bar chart” or “Chart transactions between 09:00 and 18:00”. Use YYYY-MM-DD for dates.</p>
+<div class="suggest">{% for prompt in ['Victim contact details','Recipient in other cases','Money flow graph','Risk score bar chart','Transaction table','Case log table'] %}<button class="light" data-prompt>{{prompt}}</button>{% endfor %}</div>
+{% if question and not reply %}{% include 'visual.html' %}{% endif %}
+{% if reply %}<h3>{{question}}</h3><aside class="copy">{{reply}}</aside>{% endif %}
+<form method="post">{{csrf()}}<label>Ask about this case<input name="question" required maxlength="400" placeholder="Which other cases involve this recipient?"></label><button name="action" value="ask">Ask assistant →</button></form>
+{% elif tab=='review' %}
+<h2>Investigation</h2><p>{{'Verified transfer · '+c.verified if c.verified else 'Transfer unverified'}} · {{c.status}}</p>
+{% if pending %}<form method="post">{{fields()}}<label>Findings and next steps · visible to victim<textarea required maxlength="2000" name="message" placeholder="Describe the evidence reviewed and the outcome."></textarea></label>
+{% if c.verified %}<label class="check"><input type="checkbox" name="reviewed" value="yes">I reviewed the money flow and account risks before closure.</label><br>{% endif %}
+<button class="light" name="action" value="note">Save update</button>
+<button name="action" value="{{'complete' if c.verified else 'unmatched'}}">{{'Complete investigation' if c.verified else 'Close without a match'}}</button><p>Closing a complaint locks it permanently.</p></form>{% endif %}
+{% elif tab=='logs' %}
+<h2>Case log</h2><p>Saved entries are permanent. All timestamps are in IST.</p>
+{% include 'audit.html' %}
+{% endif %}</section>{% endif %}{% endblock %}

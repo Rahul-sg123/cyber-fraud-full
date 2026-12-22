@@ -1,0 +1,29 @@
+{% set width,height,positions,links=flow_layout(nodes,edges) %}
+<div class="map-panel">
+<div class="row map-tools"><div><b>{{positions|length}} locations and accounts · {{edges|length}} transfers</b><small>Synthetic ledger · IST</small></div>
+<div class="suggest"><button type="button" class="light" data-zoom="out" aria-label="Zoom out">−</button><output id="scale">100%</output><button type="button" class="light" data-zoom="in" aria-label="Zoom in">+</button><button type="button" class="light" data-zoom="fit">Fit</button><button type="button" class="light" data-zoom="full">Expand</button></div></div>
+<svg id="network" viewBox="0 0 {{width}} {{height}}" aria-label="Interactive transfer network">
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#62839e"/></marker></defs>
+{% for e,path,x,y in links %}
+<g class="wire" data-transfer="{{e.id}}" tabindex="0" role="button" aria-label="{{e.category}} {{e.id}} {{e.amount|money}}">
+<title>{{e.src}} → {{e.dst}} · {{e.category}} · {{e.stamp}}</title>
+<path d="{{path}}" stroke="transparent" stroke-width="21" fill="none"/>
+<path class="route" d="{{path}}" marker-end="url(#arrow)" fill="none" stroke="#7b99b1" stroke-width="2.3"/>
+<rect x="{{x-72}}" y="{{y-22}}" width="144" height="44" rx="12" fill="white"/>
+<text x="{{x}}" y="{{y-3}}" font-weight="700">{{e.amount|money}}</text>
+<text x="{{x}}" y="{{y+14}}" font-size="12">{{e.category}}</text></g>
+{% endfor %}
+{% for key,(x,y) in positions.items() %}{% set a=nodes[key] %}
+<g transform="translate({{x}} {{y}})" class="node {{a.kind}}" tabindex="0" role="button" data-node="{{key}}" aria-label="{{a.kind}} {{key}} risk {{a.risk}}">
+<ellipse rx="77" ry="54"/>
+<text y="-20" font-size="13">{{a.kind}}</text><text y="6" font-size="17" font-weight="700">{{key}}</text><text y="28" font-size="13">Risk {{a.risk}} / 100</text>
+</g>{% endfor %}</svg>
+<div class="map-hint">Drag to pan · Scroll or pinch to zoom · Select an account or transfer to inspect it</div>
+{% for key in positions %}{% set a=nodes[key] %}
+<dialog id="{{key}}"><button type="button" class="light close">Close ×</button><small>{{a.kind}} · {{a.bank}}</small><h2>{{key}}</h2><b>Risk score {{a.risk}} / 100</b>
+{% for e in edges if key in [e.src,e.dst] %}<article>{{e.src}} → {{e.dst}}<h3>{{e.amount|money}} · {{e.category}}</h3>{{e.id}} · {{e.stamp.replace('T',' ')}} IST</article>{% endfor %}
+{% if tab=='flow' and pending and a.kind in ['Recipient','Linked'] and a.risk<100 %}<button data-select="{{key}}" type="button">Toggle risk selection</button>{% else %}<p>Risk editing unavailable.</p>{% endif %}</dialog>
+{% endfor %}
+{% for e in edges %}<dialog id="tx-{{e.id}}"><button type="button" class="light close">Close ×</button><small>{{e.id}} · {{c.id}}</small><h2>{{e.category}}</h2><strong>{{e.amount|money}}</strong>{{e.stamp.replace('T',' ')}} IST
+{% for label,key in [('From',e.src),('To',e.dst)] %}<article><small>{{label}} · {{nodes[key].kind}}</small><button type="button" class="light" data-open="{{key}}">{{key}} · {{nodes[key].bank}} →</button></article>{% endfor %}</dialog>{% endfor %}
+</div>

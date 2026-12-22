@@ -1,0 +1,2 @@
+Flask==3.1.3
+webmind @ git+https://github.com/codehavyaka27/WebMind.git@013444ac93686bb7e1922f97df0c14ef44bf41bb

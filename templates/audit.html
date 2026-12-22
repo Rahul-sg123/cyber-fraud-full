@@ -1,0 +1,7 @@
+<div class="scroll"><table class="audit" aria-label="Case activity, newest first">
+<thead><tr>{% for label in ['Case ID','Name','Role','Date','Time (IST)','Action','Details','Status'] %}<th scope="col">{{label}}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in audit_rows %}<tr>
+<td>{{row.cid}}</td><td>{{row.name}}</td><td>{{row.role|title}}</td>
+<td>{{row.created[:10]}}</td><td>{{row.created[11:]}}</td><td>{{row.action}}</td>
+<td class="copy">{{row.event}}</td><td><span class="badge {{row.status}}">{{row.status}}</span></td>
+</tr>{% endfor %}</tbody></table></div>

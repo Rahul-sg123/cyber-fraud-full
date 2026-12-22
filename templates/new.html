@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% block content %}
+<a href="/">← My complaints</a><h1>New complaint</h1>
+<section><h2>Report a disputed transfer</h2><p>{{g.user.name}} · {{g.user.email}} · Use synthetic data only.</p>
+<details><summary>Try a sample bank transaction</summary><p>DEMO100 → DEMO200 · ₹25,000 · 15 Sep 2026, 10:30 IST</p><button id="sample" class="light">Fill sample details</button></details>
+<form method="post">{{ csrf() }}<div class="fields">
+{% for key,label,type in [('title','Fraud category','text'),('phone','Contact number','tel'),('src','Your bank account','text'),('dst','Recipient account','text'),('amount','Disputed amount (INR)','number'),('stamp','Transaction date and time (IST)','datetime-local')] %}
+<label>{{label}}<input name="{{key}}" type="{{type}}" required value="{{request.form.get(key,'')}}" {% if type=='number' %}step="0.01" min="0.01"{% elif type=='tel' %}maxlength="25"{% else %}maxlength="100"{% endif %}></label>{% endfor %}</div>
+<label>What happened?<textarea required name="description" maxlength="2000">{{request.form.get('description','')}}</textarea></label>
+<button>Submit complaint →</button></form></section>{% endblock %}

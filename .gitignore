@@ -6,3 +6,4 @@ venv/
 investigator_review.db
 .env
 "@ | Set-Content .gitignore
+cyberguard.db*

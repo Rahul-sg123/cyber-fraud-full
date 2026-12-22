@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% block content %}
+<div class="row"><div><small>{{ 'Investigation desk' if g.staff else 'Victim portal' }}</small><h1>{{ 'All complaints' if g.staff else 'My complaints' }}</h1></div>
+{% if not g.staff %}<a class="button" href="/new">＋ New complaint</a>{% endif %}</div>
+<section><div class="row toolbar"><nav>{% for label in ['All','Pending','Completed'] %}<button data-filter="{{label}}" class="{{'active' if loop.first}}">{{label}} <b>{{cases|length if loop.first else cases|selectattr('status','equalto',label)|list|length}}</b></button>{% endfor %}</nav>
+<input id="search" type="search" placeholder="Search complaints or accounts" aria-label="Search complaints"></div>
+<div class="scroll"><table><thead><tr><th>Complaint</th>{% if g.staff %}<th>Victim</th>{% endif %}<th>Transaction date</th><th>Disputed amount</th><th>Status</th><th></th></tr></thead><tbody>
+{% for c in cases %}<tr data-status="{{c.status}}" data-find="{{c.src}} {{c.dst}}"><td><a href="/case/{{c.id}}">{{c.title}}</a><div>{{c.id}}</div></td>{% if g.staff %}<td>{{c.name}}<div>{{c.src}}</div></td>{% endif %}<td>{{c.stamp[:10]}}</td><td>{{c.amount|money}}</td><td><span class="badge {{c.status}}">{{c.status}}</span></td><td><a href="/case/{{c.id}}">Open →</a></td></tr>{% endfor %}
+</tbody></table></div><p id="empty" {{'hidden' if cases}}>No complaints to display.</p></section>{% endblock %}

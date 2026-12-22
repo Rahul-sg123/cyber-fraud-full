@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% block content %}
+<section class="login">{{ brand() }}
+<small>Welcome</small><h1>Sign in to continue</h1><p>Choose the portal you want to access.</p>
+<form method="post" action="/login">{{ csrf() }}
+<div class="roles">{% for role in ['victim','investigator'] %}
+<label><input type="radio" name="role" value="{{role}}" {{ 'checked' if loop.first }}>
+<svg viewBox="0 0 24 24"><path d="{{ 'M4 21a8 8 0 0 1 16 0 M17 8a5 5 0 1 1-10 0 5 5 0 1 1 10 0' if loop.first else 'M3 7h18v14H3Z M9 7V4h6v3 M3 12q9 5 18 0 M12 12v3' }}"/></svg>{{role|title}}</label>{% endfor %}</div>
+<label>Email<input type="email" name="email" value="victim@cyberguard.demo" required autocomplete="username"></label>
+<label>Password<input name="password" type="password" value="victim123" required autocomplete="current-password"></label>
+<button class="wide">Sign in &nbsp; →</button></form>
+<aside><b>Demo credentials</b><div id="credentials">victim@cyberguard.demo · victim123</div></aside>
+<details><summary>Create a victim account</summary><form method="post" action="/register">{{ csrf() }}
+<label>Full name<input name="name" required maxlength="100"></label><label>Email<input type="email" name="email" required></label>
+<label>Password · 10 characters minimum<input name="password" type="password" required minlength="10" autocomplete="new-password"></label><button>Register</button></form></details>
+</section>{% endblock %}
