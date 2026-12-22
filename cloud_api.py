@@ -24,6 +24,18 @@ MOBILE=ROOT+'/mobile'
 firebase_lock=Lock()
 
 
+def project_id():
+    return os.getenv('FIREBASE_PROJECT_ID') or 'cyberguard-intelligence'
+
+
+def delivery_enabled():
+    number=os.getenv('FIREBASE_PROJECT_NUMBER') or '484439069672'
+    app_id=os.getenv('FIREBASE_ANDROID_APP_ID','')
+    prefix=f'1:{number}:android:'
+    return (os.getenv('FCM_DELIVERY_ENABLED','').lower()=='true'
+            and app_id.startswith(prefix) and len(app_id)>len(prefix))
+
+
 def db():
     conn=sqlite3.connect(os.getenv('INTELLIGENCE_DB') or 'intelligence.db',timeout=15)
     conn.row_factory=sqlite3.Row
@@ -53,8 +65,11 @@ def firebase():
         try:
             return fb.get_app()
         except ValueError:
-            return fb.initialize_app(fb.credentials.Certificate(os.environ['FIREBASE_SERVICE_ACCOUNT_PATH']),
-                                     {'projectId':os.environ['FIREBASE_PROJECT_ID'],'httpTimeout':10})
+            path=os.getenv('FIREBASE_SERVICE_ACCOUNT_PATH')
+            credential=fb.credentials.Certificate(path) if path else None
+            if credential and credential.project_id!=project_id():
+                raise ValueError('Firebase credential belongs to a different project')
+            return fb.initialize_app(credential,{'projectId':project_id(),'httpTimeout':10})
 
 
 def push(token,version):
@@ -92,7 +107,7 @@ def deliver():
 async def worker():
     while True:
         try:
-            if await asyncio.to_thread(deliver):
+            if delivery_enabled() and await asyncio.to_thread(deliver):
                 continue
         except sqlite3.Error:
             pass
@@ -116,7 +131,7 @@ limits={}
 
 @app.middleware('http')
 async def guard(request:Request,call_next):
-    if request.url.scheme!='https' and request.client.host not in ('127.0.0.1','::1','testclient'):
+    if request.url.path!='/healthz' and request.url.scheme!='https' and request.client.host not in ('127.0.0.1','::1','testclient'):
         return JSONResponse({'error':'HTTPS required'},400)
     minute=int(time.time()/60)
     if minute not in limits:
@@ -152,6 +167,22 @@ def staff(authorization:str=Header(''),x_investigator:str=Header('')):
     if len(secret)<32 or not secrets.compare_digest(authorization.encode(),('Bearer '+secret).encode()) or not re.fullmatch('[a-f0-9]{32,64}',x_investigator):
         raise HTTPException(403,'Publisher credentials required')
     return x_investigator
+
+
+@app.get('/healthz')
+def health():
+    with closing(db()) as conn:
+        latest(conn)
+    return {'status':'ok'}
+
+
+@app.get(INTEL+'/connection-status')
+def connection_status(actor=Depends(staff)):
+    with closing(db()) as conn:
+        return {'data':dict(project_id=project_id(),version=latest(conn),
+                            delivery_enabled=delivery_enabled(),
+                            devices=conn.execute('select count(*) from devices').fetchone()[0],
+                            pending=conn.execute('select count(*) from outbox').fetchone()[0])}
 
 
 def device(authorization:str=Header('')):
@@ -247,6 +278,8 @@ def detail(indicator_id:str,actor=Depends(staff)):
 
 def attest(x_firebase_appcheck:str=Header('')):
     from firebase_admin import app_check
+    if not os.getenv('FIREBASE_ANDROID_APP_ID'):
+        raise HTTPException(403,'Android registration pending')
     try:
         claims=app_check.verify_token(x_firebase_appcheck,app=firebase())
         if claims['app_id']!=os.environ['FIREBASE_ANDROID_APP_ID']:

@@ -1,7 +1,12 @@
 {% extends 'base.html' %}{% block content %}
 <a href="/">← Investigation desk</a><h1>CyberGuard Threat Intelligence</h1>
 <p>Publication history from this website · UTC · {{'Publishing authorized' if enabled else 'Local review only'}}</p>
-<section><div class="fields"><div><small>Successful publications</small><strong>{{published|length}}</strong></div>
+<section>
+{% if connection %}
+<div class="row"><h2>{{'Local' if local else 'Cloud'}} API connected</h2><span class="badge {{'Completed' if connection.delivery_enabled}}">{{'FCM enabled' if connection.delivery_enabled else 'Push delivery paused'}}</span></div>
+<p>Firebase project · {{connection.project_id}} &nbsp; / &nbsp; API version {{connection.version}} &nbsp; / &nbsp; {{connection.devices}} devices &nbsp; / &nbsp; {{connection.pending}} notifications queued</p>
+{% else %}<p class="notice">Intelligence API unavailable. Check the service address, server process and shared key.</p>{% endif %}
+<div class="fields"><div><small>Successful publications</small><strong>{{published|length}}</strong></div>
 <div><small>Latest acknowledged version</small><strong>v{{history|map(attribute='version')|max|default(0)}}</strong></div></div>
 <p>Last published {{published[0].stamp[:19] if published else '—'}}</p>
 <h2>Verified indicators</h2>

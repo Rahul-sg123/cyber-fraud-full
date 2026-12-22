@@ -1,5 +1,20 @@
 # CyberGuard operator guide
 
+## Current Firebase project and local staging
+
+The [Firebase console](https://console.firebase.google.com/project/cyberguard-intelligence/settings/cloudmessaging) shows project ID `cyberguard-intelligence`, sender/project number `484439069672` and Cloud Messaging HTTP v1 enabled. No Firebase web app is needed for server-side publishing. The project number is not an Android app ID.
+
+For local staging, start the API and website in separate terminals from the project root. The ignored local .env provides a matching server key, local API origin and disabled publishing. Never commit that file.
+
+```powershell
+.\.venv\Scripts\python -m uvicorn cloud_api:app --host 127.0.0.1 --port 8080 --workers 1
+.\.venv\Scripts\python cyberguard.py
+```
+
+Open the investigator dashboard → CyberGuard Threat Intelligence. The connection panel uses authenticated GET /api/v1/intelligence/connection-status to show the API's configured project, global version, registered device count, queue depth and delivery switch. It does not prove Firebase delivery. GET /healthz only checks the API and database.
+
+Keep FCM_DELIVERY_ENABLED=false during website-only setup. When Android is ready, set FIREBASE_ANDROID_APP_ID using the actual registration under this project, configure a server identity, and set FCM_DELIVERY_ENABLED=true in the cloud service. Restart it. The worker requires both the switch and a matching Android app ID. With a managed Google identity, leave FIREBASE_SERVICE_ACCOUNT_PATH empty to use Application Default Credentials. Otherwise mount the matching project's private credential as described below. Never put credentials into the website repository. Keep publication disabled until the public API endpoint and publisher access are configured.
+
 ## Website and evidence
 
 Use Python 3.11. Start from README.md, install the updated requirements, and run the following from the repository root. The model download is a one-time setup on each website host.

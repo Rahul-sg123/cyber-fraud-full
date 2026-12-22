@@ -39,13 +39,14 @@ def cloud(path,body=None):
     base=os.getenv('CLOUD_INTELLIGENCE_API_URL','').rstrip('/')
     key=os.getenv('CLOUD_INTELLIGENCE_API_KEY','')
     address=urlsplit(base)
-    if not permitted() or len(key)<32 or not (address.scheme=='https' or
+    status_only=path=='/connection-status' and body is None and g.staff
+    if not (status_only or permitted()) or len(key)<32 or not (address.scheme=='https' or
             (address.scheme=='http' and address.hostname in ('127.0.0.1','localhost'))):
         raise ValueError('Publishing unavailable')
     headers={'Authorization':'Bearer '+key,
              'X-Investigator':hashlib.sha256(g.user['email'].encode()).hexdigest()}
     response=httpx.request('POST' if body else 'GET',base+'/api/v1/intelligence'+path,
-                           json=body,headers=headers,timeout=10,trust_env=False)
+                           json=body,headers=headers,timeout=2 if status_only else 10,trust_env=False)
     response.raise_for_status()
     return response.json()['data']
 
@@ -65,7 +66,13 @@ def dashboard():
     history=g.db.execute("""select b.*,i.cid,u.name from broadcasts b join intelligence i
         on i.id=b.indicator join users u on u.email=b.actor order by seq desc""").fetchall()
     published=[r for r in history if r['action']=='PUBLISHED']
-    return render_template('intelligence.html',**context(),history=history,published=published)
+    try:
+        connection=cloud('/connection-status')
+    except (ValueError,TypeError,KeyError,httpx.HTTPError):
+        connection=None
+    local=urlsplit(os.getenv('CLOUD_INTELLIGENCE_API_URL','')).hostname in ('localhost','127.0.0.1')
+    return render_template('intelligence.html',**context(),history=history,published=published,
+                           connection=connection,local=local)
 
 
 def record(key,c,action,version,payload):

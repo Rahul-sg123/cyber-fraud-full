@@ -27,6 +27,22 @@ class Integration(unittest.TestCase):
         self.assertIn(b'KX773',response.data)
         self.assertNotIn(b'KX773',self.post('/case/CASE0005',action='ask',media='1',question='Invoice').data)
 
+    def test_before_android_setup(self):
+        env={'INTELLIGENCE_DB':str(self.path.parent/'preflight.db'),
+             'FIREBASE_PROJECT_ID':'cyberguard-intelligence','FIREBASE_ANDROID_APP_ID':'',
+             'FCM_DELIVERY_ENABLED':'true','CLOUD_INTELLIGENCE_API_KEY':'b'*40}
+        with patch.dict(os.environ,env), TestClient(api.app) as client:
+            self.assertEqual(client.get('/healthz').status_code,200)
+            path=api.INTEL+'/connection-status'
+            self.assertEqual(client.get(path).status_code,403)
+            headers={'Authorization':'Bearer '+'b'*40,'X-Investigator':'a'*64}
+            state=client.get(path,headers=headers).json()['data']
+            self.assertEqual(state['project_id'],'cyberguard-intelligence')
+            self.assertFalse(state['delivery_enabled'])
+            self.assertEqual(state['devices'],0)
+            self.assertEqual(client.post(api.MOBILE+'/devices/register',
+                                         json={'fcm_token':'x'*64}).status_code,403)
+
     def test_broadcast(self):
         env={'CLOUD_INTELLIGENCE_API_KEY':'a'*40,'CLOUD_INTELLIGENCE_API_URL':'https://local.test',
              'INTELLIGENCE_PUBLISHING_ENABLED':'true','INTELLIGENCE_DB':str(self.path.parent/'cloud.db')}
