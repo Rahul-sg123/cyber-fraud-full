@@ -1,5 +1,7 @@
 # CyberGuard
 
+See [Evidence analysis and threat intelligence](INTELLIGENCE.md) for the speech model, publisher provisioning, cloud deployment, Firebase setup and Android API contract.
+
 A local financial complaint and investigation demo. The original Streamlit applications, research database and source CSV files remain separate. CyberGuard uses Flask, SQLite and the in-process [WebMind SDK](https://github.com/codehavyaka27/WebMind/tree/013444ac93686bb7e1922f97df0c14ef44bf41bb).
 
 ## Run on Windows
@@ -34,7 +36,7 @@ Open [CyberGuard](http://127.0.0.1:5173). The local server binds to loopback. Th
 ## Evidence and limitations
 
 - Attach up to eight non-empty files per complaint, 20 MiB per file and 50 MiB combined. The review screen previews supported images, audio, video, PDFs and text before upload. Browser codec and PDF support vary. Text previews show the first 100 KB. Other formats are download-only after submission.
-- The complaint owner and investigators can open attachments inside the case. Files are stored in the local SQLite database in the same transaction as the complaint. They are excluded from the assistant index. The demo does not scan files for malware or encrypt the database. Use synthetic files only.
+- The complaint owner and investigators can open attachments inside the case. Files and extracted text stay in local SQLite. Investigators can select attachments for local WebMind retrieval. The demo does not scan files for malware or encrypt the database. Use synthetic files only.
 
 - Synthetic data only. 150 imported reports are divided between two demo profiles. Contact numbers are per report. Every fifth report starts completed. Imported timestamps in the audit log reflect database initialization.
 - The disputed amount and time come from the original initial transfer. The original total loss appears in the narrative. The demo adds synthetic downstream branches and payment destinations using remaining balances. The first launch of the expanded map adds these once without rewriting existing transfers. These paths do not reconstruct the research dataset's original scenarios.

@@ -51,6 +51,8 @@ def initialize(path):
             expand_trails(db)
             db.execute("create table trail_expansion_v1 (trail text primary key)")
             db.execute("insert into trail_expansion_v1 select distinct trail from transfers")
+    from broadcast import migrate
+    migrate(db)
     db.close()
 
 

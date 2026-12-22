@@ -85,3 +85,4 @@ dialog::backdrop{backdrop-filter:blur(5px);background:#152f4a45}.close{float:rig
 #file-body iframe{height:65vh}#file-body pre,#review-fields div{white-space:pre-wrap;overflow-wrap:anywhere}
 #review-fields{background:#f5f9fc;padding:16px;border-radius:12px;margin:14px 0}
 #review-fields div{margin:3px 0 10px}
+select{display:block;padding:12px;width:100%;background:white;color:inherit;border:1px solid var(--line);border-radius:9px;margin:6px 0 16px}.broadcast-dialog{width:min(700px,95vw)}[data-review]{margin:16px 4px 0 0}button:disabled{opacity:.45;cursor:not-allowed}

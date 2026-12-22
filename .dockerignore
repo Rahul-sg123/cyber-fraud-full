@@ -1,0 +1,5 @@
+**
+!requirements-cloud.txt
+!cloud_api.py
+!intel_schema.py
+!Dockerfile.intelligence

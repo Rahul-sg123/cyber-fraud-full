@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% block content %}
+<a href="/">← Investigation desk</a><h1>CyberGuard Threat Intelligence</h1>
+<p>Publication history from this website · UTC · {{'Publishing authorized' if enabled else 'Local review only'}}</p>
+<section><div class="fields"><div><small>Successful publications</small><strong>{{published|length}}</strong></div>
+<div><small>Latest acknowledged version</small><strong>v{{history|map(attribute='version')|max|default(0)}}</strong></div></div>
+<p>Last published {{published[0].stamp[:19] if published else '—'}}</p>
+<h2>Verified indicators</h2>
+<nav>{% for state in ['All','PENDING','PUBLISHED','CORRECTION','REVOKED'] %}<button class="{{'active' if loop.first}}" data-filter="{{state}}">{{state|title}} · {{indicators|length if loop.first else indicators|selectattr('status','equalto',state)|list|length}}</button>{% endfor %}</nav>
+<input id="search" type="search" aria-label="Find indicators" placeholder="Search case or identifier">
+<div class="scroll"><table><thead><tr><th>Case</th><th>Identifier</th><th>Status</th><th>Severity</th><th>Review by</th><th>Version</th></tr></thead><tbody>
+{% for r in indicators %}<tr data-status="{{r.status}}" data-find="{{r.kind}}"><td><a href="/case/{{r.cid}}?tab=intelligence">{{r.cid}}</a></td><td>{{r.value}}<div>{{r.kind}}</div></td><td>{{r.status}}</td><td>{{r.info.severity}}</td><td>{{r.info.expires_at[:10]}}</td><td>{{r.version}}</td></tr>{% endfor %}
+</tbody></table></div><p id="empty" {{'hidden' if indicators}}>No matching indicators. Open a verified case to review identifiers.</p></section>
+<section><h2>Broadcast history</h2><div class="scroll"><table><thead><tr><th>UTC</th><th>Case</th><th>Investigator</th><th>Action</th><th>Version</th><th>Record</th></tr></thead><tbody>
+{% for row in history %}<tr><td>{{row.stamp[:19]}}</td><td>{{row.cid}}</td><td>{{row.name}}</td><td>{{row.action}}</td><td>{{row.version}}</td><td><details><summary>Details</summary><pre class="copy">{{row.snapshot}}</pre></details></td></tr>{% else %}<tr><td colspan="6">No verification or publication events yet.</td></tr>{% endfor %}
+</tbody></table></div></section>{% endblock %}

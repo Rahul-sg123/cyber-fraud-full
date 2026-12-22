@@ -20,7 +20,7 @@
 {% if c.message %}<h3>Investigator message</h3><p class="copy">{{c.message}}</p>{% endif %}</section>
 {% include 'preview.html' %}
 {% if g.staff %}
-<nav class="tabs">{% for key,label in [('verify','Verify transaction'),('flow','Money flow'),('ai-assistant','AI-assistant'),('review','Investigation'),('logs','Case log')] %}
+<nav class="tabs">{% for key,label in [('verify','Verify transaction'),('flow','Money flow'),('ai-assistant','AI-assistant'),('intelligence','Threat intelligence'),('review','Investigation'),('logs','Case log')] %}
 <a class="{{'active' if tab==key}}" href="?tab={{key}}">{{label}}</a>{% endfor %}</nav>
 <section>
 {% if tab=='verify' %}
@@ -69,13 +69,21 @@ Page {{page}} of {{pages}}
 {% elif tab=='flow' %}
 <h2>Money flow</h2>{% if not c.verified %}<p>Verify the reported transfer to unlock this graph.</p><a href="?tab=verify">Review transactions →</a>{% else %}
 {% include 'flow.html' %}{% endif %}
+{% elif tab=='intelligence' %}{% include 'broadcast.html' %}
 {% elif tab=='ai-assistant' %}
 <h2>AI-assistant</h2><p>WebMind · Local evidence search for {{c.id}}. Shared account references are leads only.</p>
 <p>Try “Graph transfers above ₹1,000”, “Table of ATM withdrawals”, “Top 5 risk scores bar chart” or “Chart transactions between 09:00 and 18:00”. Use YYYY-MM-DD for dates.</p>
 <div class="suggest">{% for prompt in ['Victim contact details','Recipient in other cases','Money flow graph','Risk score bar chart','Transaction table','Case log table'] %}<button class="light" data-prompt>{{prompt}}</button>{% endfor %}</div>
 {% if question and not reply %}{% include 'visual.html' %}{% endif %}
 {% if reply %}<h3>{{question}}</h3><aside class="copy">{{reply}}</aside>{% endif %}
-<form method="post">{{csrf()}}<label>Ask about this case<input name="question" required maxlength="400" placeholder="Which other cases involve this recipient?"></label><button name="action" value="ask">Ask assistant →</button></form>
+{% if media_reply %}<p>Extracted locally. Check the original before relying on OCR or speech recognition.</p>{% endif %}
+<form method="post">{{csrf()}}
+{% if g.files %}<label>Evidence source<select name="media"><option value="">Automatic · case or attachments</option>
+<option value="all" {{'selected' if selected=='all'}}>All attachments</option>
+{% for f in g.files %}<option value="{{f.id}}" {{'selected' if selected==f.id|string}}>{{f.name}}</option>{% endfor %}</select></label>
+<p>Ask about an attached receipt, screenshot or recording. First extraction may take a minute per file.</p>
+<button type="button" class="light" data-prompt>Extract details from attached media</button>{% endif %}
+<label>Ask about this case<input name="question" required maxlength="400" placeholder="Which other cases involve this recipient?"></label><button name="action" value="ask">Ask assistant →</button></form>
 {% elif tab=='review' %}
 <h2>Investigation</h2><p>{{'Verified transfer · '+c.verified if c.verified else 'Transfer unverified'}} · {{c.status}}</p>
 {% if pending %}<form method="post">{{fields()}}<label>Findings and next steps · visible to victim<textarea required maxlength="2000" name="message" placeholder="Describe the evidence reviewed and the outcome."></textarea></label>

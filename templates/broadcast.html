@@ -1,0 +1,35 @@
+<div class="row"><h2>CyberGuard Threat Intelligence</h2><a href="/intelligence">Broadcast history →</a></div>
+{% if not enabled %}<p class="notice">Local review only. Broadcasting requires an authorized publisher and cloud configuration.</p>{% endif %}
+{% macro verify_form(r=none) %}
+<form method="post" action="{{url_for('intel.update',cid=c.id)}}">{{csrf()}}
+{% if r %}<input type="hidden" name="id" value="{{r.id}}"><input type="hidden" name="operation" value="{{r.operation}}">{% endif %}
+<div class="fields">
+{% for name,label,options,key in [('kind','Indicator type',kinds,'type'),('category','Category',categories,'category'),('severity','Severity',severities,'severity'),('method','Scam method',methods,'scam_method'),('organization','Impersonated organization',orgs,'organization')] %}
+<label>{{label}}<select name="{{name}}" {{'required' if name!='organization'}}>
+<option value="">Choose {{label|lower}}</option>{% for opt in options %}{% if not r or name!='kind' or opt==r.kind %}<option {{'selected' if r and r.info[key]==opt}}>{{opt}}</option>{% endif %}{% endfor %}</select></label>
+{% endfor %}
+<label>Verified identifier<input required name="value" maxlength="180" value="{{r.value if r else ''}}" {{'readonly' if r}}></label>
+<label>Confidence (%)<input type="number" required name="confidence" min="0" max="100" step="0.01" value="{{r.info.confidence*100 if r else ''}}"></label>
+<label>Review in days<input type="number" name="days" required min="1" max="365" value="90"></label></div>
+<label class="check"><input required type="checkbox" name="reviewed" value="yes">I independently verified this fraud identifier and excluded victim data, secrets and private evidence.</label><br>
+<button name="intent" value="verify">Verify and save locally</button></form>
+{% endmacro %}
+{% if not c.verified %}<p>Verify the reported transfer before adding verified identifiers.</p>
+{% else %}<details {{'open' if not indicators}}><summary>Verify a new indicator</summary>{{verify_form()}}</details>{% endif %}
+{% for r in indicators %}
+<article><small>{{r.kind}} · {{r.status}} · v{{r.version}}</small><h3>{{r.value}}</h3>
+<p>{{r.info.category}} · {{r.info.severity}} · {{r.info.confidence*100}}% confidence · Review by {{r.info.expires_at[:10]}}</p>
+{% if r.status=='CORRECTION' %}<p>Previous version remains live until this correction is published or revoked.</p>{% endif %}
+<details><summary>Review or correct metadata</summary><p>To replace the identifier itself, revoke the original and verify the replacement.</p>{{verify_form(r)}}</details>
+{% for intent,title in [('publish','Broadcast to CyberGuard'),('revoke','Revoke from CyberGuard')] %}
+{% if (intent=='publish' and r.status in ['PENDING','CORRECTION']) or (intent=='revoke' and r.status in ['PUBLISHED','CORRECTION']) %}
+<button class="{{'light' if intent=='revoke'}}" type="button" data-review="{{intent}}{{r.id}}">{{title}}</button>
+<dialog class="broadcast-dialog" id="{{intent}}{{r.id}}"><h2>{{title}}</h2>
+<p>{{'Review all fields. The cloud adds status, version and timestamps.' if intent=='publish' else 'Devices will receive a revocation for '+r.value+'.'}}</p>
+<pre class="copy">{{(r.info if intent=='publish' else {'id':r.id,'status':'REVOKED'})|tojson(indent=2)}}</pre>
+<form method="post" action="{{url_for('intel.update',cid=c.id)}}">{{csrf()}}
+<input type="hidden" name="id" value="{{r.id}}"><input type="hidden" name="operation" value="{{r.operation}}">
+<label class="check"><input required type="checkbox" name="approved" value="yes">I approve this distribution to registered devices.</label><br>
+<button class="light close" type="button">Cancel</button> <button name="intent" value="{{intent}}" {{'disabled' if not enabled}}>Confirm {{intent}}</button></form></dialog>
+{% endif %}{% endfor %}</article>
+{% endfor %}

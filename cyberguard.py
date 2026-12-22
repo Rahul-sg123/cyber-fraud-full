@@ -10,8 +10,13 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from ledger import ROOT, connect, initialize
 
 from flow_map import layout
+import broadcast
+from dotenv import load_dotenv
+
+load_dotenv()
 
 app = Flask(__name__)
+app.register_blueprint(broadcast.bp)
 app.jinja_env.globals["flow_layout"] = layout
 app.config.update(SECRET_KEY=os.getenv('CG_SECRET') or secrets.token_hex(32),
                   DATABASE=ROOT/'cyberguard.db', MAX_CONTENT_LENGTH=51*1024*1024,
@@ -301,11 +306,19 @@ def detail(cid):
         tab='ai-assistant'
         q=value('question',400)
         from case_visuals import visual_answer
-        visual = visual_answer(q,c,*graph(c),case_logs(cid))
-        if visual:
-            ctx.update(visual)
+        from case_media import MEDIA, media_answer
+        selected=request.form.get('media','')
+        if selected or MEDIA.search(q) or any(f['name'].lower() in q.lower() for f in g.files):
+            ctx.update(question=q,selected=selected,media_reply=True,
+                       reply=media_answer(g.db,cid,q,g.user['email'],selected))
         else:
-            ctx.update(question=q,reply=asyncio.run(answer(q,facts(c),g.user['email'])))
+            visual = visual_answer(q,c,*graph(c),case_logs(cid))
+            if visual:
+                ctx.update(visual)
+            else:
+                ctx.update(question=q,reply=asyncio.run(answer(q,facts(c),g.user['email'])))
+    if tab=='intelligence':
+        ctx.update(broadcast.context(cid))
     if tab=='verify':
         ctx.update(ledger_view(c))
     elif tab=='flow' and c['verified']:

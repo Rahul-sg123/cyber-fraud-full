@@ -9,4 +9,4 @@
 {% if g.user %}<header><div class="row wrap">{{ brand() }}<div class="row"><div>{{ g.user.name }}<small>{{ g.user.role }} portal</small></div><form method="post" action="/logout">{{ csrf() }}<button class="light">Sign out</button></form></div></div></header>{% endif %}
 <main class="wrap">{% for message in get_flashed_messages() %}<p class="notice">{{ message }}</p>{% endfor %}
 {% block content %}{% endblock %}
-{% if g.user %}<footer>CyberGuard · Synthetic banking sandbox · All times IST</footer>{% endif %}</main></body></html>
+{% if g.user %}<footer>CyberGuard · Synthetic banking sandbox · Times in IST unless marked UTC</footer>{% endif %}</main></body></html>

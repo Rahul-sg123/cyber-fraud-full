@@ -155,3 +155,4 @@ if (map) {
     if(e.key==='Enter'||e.key===' '){e.preventDefault();g.onclick();}
   });
 }
+all('[data-review]').forEach(b=>b.onclick=()=>document.getElementById(b.dataset.review).showModal());
