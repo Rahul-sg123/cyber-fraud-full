@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CyberGuard · Complaint &amp; money-flow investigation</title>
+<link rel="icon" href="/static/shield.png"><script defer src="/static/evidence.js"></script>
 <link rel="stylesheet" href="/static/site.css"><script defer src="/static/site.js"></script></head>
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
-{% macro brand() %}<a class="brand" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 6v6q0 7 8 10 8-3 8-10V6Z M8.5 12l2.5 2.5 5-5"/></svg><span>CyberGuard<small>Complaint &amp; money-flow investigation</small></span></a>{% endmacro %}
+{% macro brand() %}<a class="brand" href="/"><img width="46" height="46" src="/static/shield.png" alt=""><span>CyberGuard<small>Complaint &amp; money-flow investigation</small></span></a>{% endmacro %}
 <body class="{{ 'portal' if g.user else 'auth' }}">
 {% if g.user %}<header><div class="row wrap">{{ brand() }}<div class="row"><div>{{ g.user.name }}<small>{{ g.user.role }} portal</small></div><form method="post" action="/logout">{{ csrf() }}<button class="light">Sign out</button></form></div></div></header>{% endif %}
 <main class="wrap">{% for message in get_flashed_messages() %}<p class="notice">{{ message }}</p>{% endfor %}

@@ -1,4 +1,6 @@
 import asyncio
+from io import BytesIO
+from flask import send_file
 import os
 import re
 import secrets
@@ -12,7 +14,7 @@ from flow_map import layout
 app = Flask(__name__)
 app.jinja_env.globals["flow_layout"] = layout
 app.config.update(SECRET_KEY=os.getenv('CG_SECRET') or secrets.token_hex(32),
-                  DATABASE=ROOT/'cyberguard.db', MAX_CONTENT_LENGTH=32000,
+                  DATABASE=ROOT/'cyberguard.db', MAX_CONTENT_LENGTH=51*1024*1024,
                   SESSION_COOKIE_SAMESITE='Lax', PERMANENT_SESSION_LIFETIME=timedelta(hours=4))
 
 
@@ -52,7 +54,10 @@ def close(error):
 @app.after_request
 def headers(response):
     response.headers['Cache-Control']='no-store'
-    response.headers['Content-Security-Policy']="default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    response.headers['X-Content-Type-Options']='nosniff'
+    response.headers['Content-Security-Policy']="default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    if request.endpoint=='attachment' and response.mimetype=='application/pdf':
+        response.headers['Content-Security-Policy']="default-src 'none'; frame-ancestors 'self'; object-src 'self'"
     return response
 
 
@@ -115,12 +120,57 @@ def new():
     if src==dst or not all(re.fullmatch('[A-Z0-9-]{4,32}',a) for a in (src,dst)) or not re.fullmatch(r'\d{1,10}(\.\d{1,2})?',amount) or float(amount)<=0:
         flash('Check the amount and enter two different account IDs.')
         return render_template('new.html')
+    uploads=[f for f in request.files.getlist('evidence') if f.filename]
+    if len(uploads)>8:
+        abort(413)
     cid='CG'+secrets.token_hex(4).upper()
     with g.db:
         sql('insert into cases(id,owner,phone,title,src,dst,amount,stamp,description) values(?,?,?,?,?,?,?,?,?)',
             cid,g.user['email'],value('phone',25),value('title'),src,dst,round(float(amount)*100),stamp,value('description',2000))
         log(cid,'Complaint submitted','Pending')
+        total=0
+        for upload in uploads:
+            name=re.split(r'[/\\]',upload.filename)[-1].strip()
+            data=upload.read(20*1024*1024+1)
+            total+=len(data)
+            if len(data)>20*1024*1024 or total>50*1024*1024:
+                abort(413)
+            if not data or not name or len(name)>255 or not name.isprintable():
+                abort(400,'Choose a non-empty file with a valid filename.')
+            sql('insert into evidence(cid,name,mime,content) values(?,?,?,?)',
+                cid,name,preview_type(name,data),data)
+        if uploads:
+            log(cid,f'Evidence attached · {len(uploads)} files','Pending')
     return redirect('/case/'+cid)
+
+
+def preview_type(name,data):
+    # Never use the multipart Content-Type as the browser's rendering instruction.
+    for prefix,mime in [(b'\x89PNG\r\n\x1a\n','image/png'),(b'\xff\xd8\xff','image/jpeg'),
+                        (b'GIF89a','image/gif'),(b'GIF87a','image/gif'),(b'%PDF-','application/pdf'),
+                        (b'ID3','audio/mpeg'),(b'OggS','audio/ogg'),(b'\x1aE\xdf\xa3','video/webm')]:
+        if data.startswith(prefix):
+            return mime
+    if data.startswith(b'RIFF'):
+        return {b'WEBP':'image/webp',b'WAVE':'audio/wav'}.get(data[8:12],'application/octet-stream')
+    if data[4:8]==b'ftyp':
+        return 'audio/mp4' if name.lower().endswith('.m4a') else 'video/mp4'
+    if len(data)>1 and data[0]==255 and data[1]&224==224:
+        return 'audio/mpeg'
+    if name.lower().endswith(('.txt','.csv','.log','.json','.md')):
+        return 'text/plain'
+    return 'application/octet-stream'
+
+
+@app.get('/case/<cid>/evidence/<int:file_id>')
+def attachment(cid,file_id):
+    item=one("""select e.* from evidence e join cases c on e.cid=c.id
+                where e.id=? and e.cid=? and (? or c.owner=?)""",file_id,cid,bool(g.staff),g.user['email'])
+    if not item:
+        abort(404)
+    download='download' in request.args or item['mime']=='application/octet-stream'
+    return send_file(BytesIO(item['content']),mimetype=item['mime'],download_name=item['name'],
+                     as_attachment=download,conditional=True)
 
 
 def log(cid,event,status):
@@ -239,6 +289,7 @@ def detail(cid):
     c=one('select cases.*,name from cases join users on owner=email where id=? and (? or owner=?)',cid,bool(g.staff),g.user['email'])
     if not c:
         abort(404)
+    g.files=sql('select id,name,mime,length(content) size from evidence where cid=? order by id',cid).fetchall()
     if not g.staff:
         return render_template('case.html',c=c,tab='details')
     if request.method=='POST' and action!='ask':

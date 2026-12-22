@@ -160,6 +160,30 @@ class PortalTest(unittest.TestCase):
         self.assertNotIn('data-node=',pending)
         self.assertIn('Reported INR',pending)
 
+    def test_evidence(self):
+        from io import BytesIO
+        self.login('victim')
+        data=dict(title='Sample',phone='9000000000',amount='1234',src='BANK101',dst='BANK102',
+                  stamp='2026-12-22T10:30',description='Sample evidence')
+        result=self.post('/new',**data,evidence=[(BytesIO(b'example'),'notes.txt'),
+                         (BytesIO(b'<script>bad()</script>'),'fake.png','image/png')])
+        path=result.request.path+'/evidence/'
+        self.assertIn(b'notes.txt',result.data)
+        self.assertEqual(self.client.get(path+'1').data,b'example')
+        self.assertIn('attachment',self.client.get(path+'2').headers['Content-Disposition'])
+        self.assertEqual(self.client.get('/case/CASE0001/evidence/1').status_code,404)
+        self.assertEqual(self.post('/new',**data,evidence=[(BytesIO(b'x'),'ok.txt'),
+                         (BytesIO(b''),'empty.txt')]).status_code,400)
+        db=connect(self.path)
+        self.assertEqual(db.execute('select count(*) from evidence').fetchone()[0],2)
+        self.assertEqual(db.execute("select count(*) from cases where src='BANK101'").fetchone()[0],1)
+        db.close()
+        self.login('victim','2')
+        self.assertEqual(self.client.get(path+'1').status_code,404)
+        self.login('investigator')
+        self.assertEqual(self.client.get(path+'1').data,b'example')
+        self.assertIn('attachment',self.client.get(path+'1?download=1').headers['Content-Disposition'])
+
     def test_access(self):
         self.assertEqual(self.client.post('/register').status_code,403)
         r=self.post('/login',role='investigator',email='victim@cyberguard.demo',password='victim123')

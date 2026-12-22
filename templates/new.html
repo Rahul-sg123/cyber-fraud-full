@@ -2,8 +2,21 @@
 <a href="/">← My complaints</a><h1>New complaint</h1>
 <section><h2>Report a disputed transfer</h2><p>{{g.user.name}} · {{g.user.email}} · Use synthetic data only.</p>
 <details><summary>Try a sample bank transaction</summary><p>DEMO100 → DEMO200 · ₹25,000 · 15 Sep 2026, 10:30 IST</p><button id="sample" class="light">Fill sample details</button></details>
-<form method="post">{{ csrf() }}<div class="fields">
+<form method="post" enctype="multipart/form-data" id="complaint">{{ csrf() }}<div class="fields">
 {% for key,label,type in [('title','Fraud category','text'),('phone','Contact number','tel'),('src','Your bank account','text'),('dst','Recipient account','text'),('amount','Disputed amount (INR)','number'),('stamp','Transaction date and time (IST)','datetime-local')] %}
 <label>{{label}}<input name="{{key}}" type="{{type}}" required value="{{request.form.get(key,'')}}" {% if type=='number' %}step="0.01" min="0.01"{% elif type=='tel' %}maxlength="25"{% else %}maxlength="100"{% endif %}></label>{% endfor %}</div>
 <label>What happened?<textarea required name="description" maxlength="2000">{{request.form.get('description','')}}</textarea></label>
-<button>Submit complaint →</button></form></section>{% endblock %}
+<div class="row"><h3>Supporting evidence</h3><small id="file-count">Optional</small></div>
+<label id="dropzone"><input type="file" name="evidence" multiple id="uploads">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3 M6 9l6-6 6 6 M3 15v5h18v-5"/></svg>
+<b>Choose files or drop them here</b>
+<span>Photos, recordings, videos, documents and other files</span>
+<span>Up to 8 files · 20 MB each · 50 MB total</span></label>
+<p role="alert" id="file-error"></p>
+<div id="file-list" class="evidence-grid"></div>
+<button id="review-report">Review complaint →</button>
+</form></section>
+<dialog id="review-report-dialog"><small>Final review</small><h2>Check your complaint</h2>
+<div id="review-fields"></div><h3>Supporting evidence</h3><div id="review-files"></div>
+<div class="suggest"><button class="light close">Back to edit</button><button form="complaint" id="submit-report">Submit complaint →</button></div></dialog>
+{% include 'preview.html' %}{% endblock %}

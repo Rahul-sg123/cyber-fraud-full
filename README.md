@@ -23,7 +23,7 @@ Open [CyberGuard](http://127.0.0.1:5173). The local server binds to loopback. Th
 
 ## Walkthrough
 
-1. Sign in as a victim. Open **New complaint**, expand **Try a sample bank transaction**, fill the sample and submit. Copy the case ID.
+1. Sign in as a victim. Open **New complaint**, expand **Try a sample bank transaction** and fill the sample. Optionally attach synthetic evidence, choose **Review complaint**, preview the files and submit. Copy the case ID.
 2. Sign out and sign in as an investigator. Search for that ID. Compare the purchase with the disputed transfer. Confirm the fraud decision only for the matching row.
 3. Open account nodes in **Money flow**. Select the recipient and any confirmed downstream participants. Supply a reason and save. Victim and merchant nodes are protected.
 4. Ask **AI-assistant** for the victim contact or the transaction path. For a repeated recipient, open CASE0001 and ask which other cases involve the fraudster.
@@ -32,6 +32,9 @@ Open [CyberGuard](http://127.0.0.1:5173). The local server binds to loopback. Th
 [Login preview](docs/login.png) · [Money flow preview](docs/network.png)
 
 ## Evidence and limitations
+
+- Attach up to eight non-empty files per complaint, 20 MiB per file and 50 MiB combined. The review screen previews supported images, audio, video, PDFs and text before upload. Browser codec and PDF support vary. Text previews show the first 100 KB. Other formats are download-only after submission.
+- The complaint owner and investigators can open attachments inside the case. Files are stored in the local SQLite database in the same transaction as the complaint. They are excluded from the assistant index. The demo does not scan files for malware or encrypt the database. Use synthetic files only.
 
 - Synthetic data only. 150 imported reports are divided between two demo profiles. Contact numbers are per report. Every fifth report starts completed. Imported timestamps in the audit log reflect database initialization.
 - The disputed amount and time come from the original initial transfer. The original total loss appears in the narrative. The demo adds synthetic downstream branches and payment destinations using remaining balances. The first launch of the expanded map adds these once without rewriting existing transfers. These paths do not reconstruct the research dataset's original scenarios.

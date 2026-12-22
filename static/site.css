@@ -11,7 +11,6 @@ section,dialog{background:white;border:1px solid var(--line);border-radius:16px;
 .brand{display:flex;align-items:center;gap:12px;font-size:22px;color:#19334b;font-weight:700;letter-spacing:-.6px}
 .brand:hover{text-decoration:none}.brand small{font-size:9px;letter-spacing:1px;font-weight:500;margin-top:1px}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
-.brand svg{background:#244c70;color:#e3f3ff;width:42px;height:42px;padding:8px;border-radius:11px}
 .login .brand{margin-bottom:34px}
 small,th{display:block;text-transform:uppercase;color:#708397;font-weight:650;font-size:10px;letter-spacing:1.1px}
 h1,h2,h3{letter-spacing:-.6px;line-height:1.25;margin:10px 0}
@@ -73,3 +72,16 @@ dialog::backdrop{backdrop-filter:blur(5px);background:#152f4a45}.close{float:rig
 .wire:hover .route,.wire:focus .route{stroke:#13699c;stroke-width:4}
 #network text{pointer-events:none}.wire:hover rect{fill:#eaf5ff}
 .scroll svg.plot{width:auto;height:300px;min-width:100%}
+#dropzone{position:relative;display:grid;justify-items:center;text-align:center;gap:6px;padding:24px 12px;background:#f5faff;border:1.5px dashed #98b7cf;border-radius:14px;cursor:pointer;color:#32688f}
+#dropzone:hover,#dropzone.over,#dropzone:focus-within{background:#e8f4ff;border-color:#286d9e}
+#dropzone input{position:absolute;inset:0;opacity:0;height:100%;margin:0;cursor:pointer}
+#dropzone svg{width:28px;height:28px}#dropzone span{font-size:12px;font-weight:400;color:#526a7e}
+#file-error{color:#a13b34}.evidence-grid,#review-files{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin:12px 0 20px}
+.file-card{display:grid;align-content:start;gap:9px;padding:12px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere;background:white}
+.file-card img,.file-card strong{display:grid;place-items:center;width:100%;height:108px;background:#eff5fa;object-fit:contain;border-radius:8px;margin:0;color:#346186}
+.file-card button{padding:7px 10px}
+#file-preview,#review-report-dialog{width:min(820px,94vw);max-height:90vh;overflow:auto}
+#file-body img,#file-body video,#file-body audio,#file-body iframe{display:block;width:100%;max-height:68vh;object-fit:contain;border:0;margin-top:14px}
+#file-body iframe{height:65vh}#file-body pre,#review-fields div{white-space:pre-wrap;overflow-wrap:anywhere}
+#review-fields{background:#f5f9fc;padding:16px;border-radius:12px;margin:14px 0}
+#review-fields div{margin:3px 0 10px}

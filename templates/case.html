@@ -7,7 +7,18 @@
 <div><small>Victim</small><strong>{{c.name}}</strong>{{c.owner}} · {{c.phone}}</div>
 <div><small>Disputed transfer</small><strong>{{c.amount|money}}</strong>{{c.src}} → {{c.dst}}</div></div>
 <details {{'open' if not g.staff}}><summary>Complaint details</summary><p class="copy">{{c.description}}</p></details>
+{% if g.files %}<h3>Supporting evidence · {{g.files|length}}</h3>
+<div class="evidence-grid">{% for f in g.files %}
+{% set link=url_for('attachment',cid=c.id,file_id=f.id) %}
+<div class="file-card">
+{% if f.mime.startswith('image/') %}<img loading="lazy" src="{{link}}" alt="">{% else %}<strong>{{f.name.split('.')[-1][:7]|upper}}</strong>{% endif %}
+<b>{{f.name}}</b><small>{{(f.size/1024)|round(1)}} KB</small>
+<div class="suggest">{% if f.mime!='application/octet-stream' %}
+<button type="button" class="light" data-preview="{{link}}" data-name="{{f.name}}" data-mime="{{f.mime}}">Preview</button>
+{% endif %}<a href="{{link}}?download=1" download>Download ↓</a></div></div>
+{% endfor %}</div>{% endif %}
 {% if c.message %}<h3>Investigator message</h3><p class="copy">{{c.message}}</p>{% endif %}</section>
+{% include 'preview.html' %}
 {% if g.staff %}
 <nav class="tabs">{% for key,label in [('verify','Verify transaction'),('flow','Money flow'),('ai-assistant','AI-assistant'),('review','Investigation'),('logs','Case log')] %}
 <a class="{{'active' if tab==key}}" href="?tab={{key}}">{{label}}</a>{% endfor %}</nav>

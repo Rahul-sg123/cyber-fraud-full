@@ -38,6 +38,10 @@ def initialize(path):
     create trigger if not exists immutable_delete before delete on logs begin select raise(abort,'Immutable log'); end;
     create index if not exists ledger_search on transfers(src,stamp);
     create index if not exists ledger_trail on transfers(trail);
+    create table if not exists evidence(
+        id integer primary key, cid text not null references cases(id),
+        name text not null, mime text not null, content blob not null);
+    create index if not exists evidence_case on evidence(cid);
     """)
     with db:
         db.execute("begin immediate")
