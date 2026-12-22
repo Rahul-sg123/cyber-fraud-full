@@ -26,4 +26,4 @@ services:
       - key: FIREBASE_SERVICE_ACCOUNT_PATH
         value: /etc/secrets/firebase-service-account.json
       - key: FCM_DELIVERY_ENABLED
-        value: "false"
+        value: "true"
