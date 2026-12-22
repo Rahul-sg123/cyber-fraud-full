@@ -1,5 +1,6 @@
 **
 !requirements-cloud.txt
 !cloud_api.py
+!firestore_store.py
 !intel_schema.py
 !Dockerfile.intelligence

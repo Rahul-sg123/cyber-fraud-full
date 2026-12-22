@@ -1,4 +1,4 @@
-"""Single-instance cloud service. Run behind a TLS proxy on a durable volume."""
+"""Single-instance cloud service. Run behind a TLS proxy with persistent storage."""
 import asyncio
 import hashlib
 import json
@@ -34,6 +34,18 @@ def delivery_enabled():
     prefix=f'1:{number}:android:'
     return (os.getenv('FCM_DELIVERY_ENABLED','').lower()=='true'
             and app_id.startswith(prefix) and len(app_id)>len(prefix))
+
+
+def cloud():
+    return os.getenv('INTELLIGENCE_STORAGE')=='firestore'
+
+
+def store():
+    from firestore_store import Store
+    try:
+        return Store(firebase())
+    except Exception:
+        raise HTTPException(503,'Storage unavailable') from None
 
 
 def db():
@@ -112,6 +124,20 @@ def deliver():
 
 
 async def worker():
+    if cloud():
+        from firestore_store import wake
+        while delivery_enabled():
+            wake.clear()
+            try:
+                while await asyncio.to_thread(store().deliver,push):
+                    pass
+            except Exception:
+                await asyncio.sleep(5)
+            for _ in range(120):
+                if wake.is_set():
+                    break
+                await asyncio.sleep(1)
+        return
     while True:
         try:
             if delivery_enabled() and await asyncio.to_thread(deliver):
@@ -126,9 +152,10 @@ async def lifespan(app):
     if os.getenv('RENDER')=='true':
         if len(os.getenv('CLOUD_INTELLIGENCE_API_KEY',''))<32:
             raise RuntimeError('Missing server authentication configuration')
-        if not os.path.ismount('/data') or not os.path.realpath(os.getenv('INTELLIGENCE_DB','')).startswith('/data/'):
+        if not cloud() and (not os.path.ismount('/data') or not os.path.realpath(os.getenv('INTELLIGENCE_DB','')).startswith('/data/')):
             raise RuntimeError('Persistent /data mount required')
-    migrate()
+    if not cloud():
+        migrate()
     if delivery_enabled():
         try:
             await asyncio.to_thread(verify_messaging)
@@ -150,7 +177,7 @@ limits={}
 async def guard(request:Request,call_next):
     render_tls=(os.getenv('RENDER')=='true' and request.url.hostname==os.getenv('RENDER_EXTERNAL_HOSTNAME')
                 and request.headers.get('x-forwarded-proto','').split(',')[-1].strip()=='https')
-    if request.url.path!='/healthz' and not render_tls and request.url.scheme!='https' and request.client.host not in ('127.0.0.1','::1','testclient'):
+    if request.url.path not in ('/healthz','/livez') and not render_tls and request.url.scheme!='https' and request.client.host not in ('127.0.0.1','::1','testclient'):
         return JSONResponse({'error':'HTTPS required'},400)
     minute=int(time.time()/60)
     if minute not in limits:
@@ -188,8 +215,19 @@ def staff(authorization:str=Header(''),x_investigator:str=Header('')):
     return x_investigator
 
 
+@app.get('/livez')
+def live():
+    return {'status':'running'}
+
+
 @app.get('/healthz')
 def health():
+    if cloud():
+        try:
+            store().head.get(timeout=5,retry=None)
+        except Exception:
+            raise HTTPException(503,'Storage unavailable') from None
+        return {'status':'ok'}
     with closing(db()) as conn:
         latest(conn)
     return {'status':'ok'}
@@ -197,6 +235,10 @@ def health():
 
 @app.get(INTEL+'/connection-status')
 def connection_status(actor=Depends(staff)):
+    if cloud():
+        fs=store()
+        return {'data':dict(project_id=project_id(),version=fs.latest(),delivery_enabled=delivery_enabled(),
+                            devices=fs.devices.count().get()[0][0].value,pending=fs.jobs.count().get()[0][0].value)}
     with closing(db()) as conn:
         return {'data':dict(project_id=project_id(),version=latest(conn),
                             delivery_enabled=delivery_enabled(),
@@ -205,6 +247,10 @@ def connection_status(actor=Depends(staff)):
 
 
 def device(authorization:str=Header('')):
+    if cloud():
+        if not authorization.startswith('Bearer '):
+            raise HTTPException(401,'Device authentication required')
+        return store().device(digest(authorization))
     with closing(db()) as conn:
         row=conn.execute('select id from devices where secret=?',(digest(authorization),)).fetchone()
         if not row:
@@ -216,9 +262,35 @@ def latest(conn):
     return conn.execute('select coalesce(max(version),0) from events').fetchone()[0]
 
 
+def prepare(body,current,now):
+    if body.expected_version!=(current['version'] if current else 0):
+        raise HTTPException(409,'Version conflict')
+    if isinstance(body,Publish):
+        if body.indicator.expires_at<=now:
+            raise HTTPException(422,'Review date has passed')
+        record=body.indicator.model_dump(mode='json')
+        if current:
+            previous=current.copy()
+            if any(record[k]!=previous[k] for k in ('type','value','case_reference')):
+                raise HTTPException(409,'Revoke and verify a new identifier')
+            if current['status']=='PUBLISHED' and all(previous[k]==v for k,v in record.items()):
+                raise HTTPException(409,'Already published')
+        action='CORRECT' if current else 'PUBLISH'
+        record.update(status='PUBLISHED',published_at=now.isoformat(),revoked_at=None)
+    else:
+        if not current or current['status']!='PUBLISHED':
+            raise HTTPException(409,'No live indicator')
+        action='REVOKE'
+        record=current.copy()
+        record.update(status='REVOKED',revoked_at=now.isoformat())
+    return record,action
+
+
 def change(key,body,actor):
     now=datetime.now(timezone.utc)
     fingerprint=digest(key+actor+body.model_dump_json())
+    if cloud():
+        return store().change(key,body,actor,fingerprint,now,prepare)
     with closing(db()) as conn,conn:
         conn.execute('begin immediate')
         old=conn.execute('select * from events where operation=?',(body.operation_id,)).fetchone()
@@ -227,26 +299,7 @@ def change(key,body,actor):
                 raise HTTPException(409,'Operation already used')
             return {'data':json.loads(old['payload'])}
         current=conn.execute('select * from indicators where id=?',(key,)).fetchone()
-        if body.expected_version!=(current['version'] if current else 0):
-            raise HTTPException(409,'Version conflict')
-        if isinstance(body,Publish):
-            if body.indicator.expires_at<=now:
-                raise HTTPException(422,'Review date has passed')
-            record=body.indicator.model_dump(mode='json')
-            if current:
-                previous=json.loads(current['payload'])
-                if any(record[k]!=previous[k] for k in ('type','value','case_reference')):
-                    raise HTTPException(409,'Revoke and verify a new identifier')
-                if current['status']=='PUBLISHED' and all(previous[k]==v for k,v in record.items()):
-                    raise HTTPException(409,'Already published')
-            action='CORRECT' if current else 'PUBLISH'
-            record.update(status='PUBLISHED',published_at=now.isoformat(),revoked_at=None)
-        else:
-            if not current or current['status']!='PUBLISHED':
-                raise HTTPException(409,'No live indicator')
-            action='REVOKE'
-            record=json.loads(current['payload'])
-            record.update(status='REVOKED',revoked_at=now.isoformat())
+        record,action=prepare(body,json.loads(current['payload']) if current else None,now)
         version=latest(conn)+1
         record['version']=version
         payload=json.dumps(record)
@@ -274,12 +327,19 @@ def revoke(indicator_id:str,body:Revoke,actor=Depends(staff)):
 
 @app.get(INTEL)
 def listing(actor=Depends(staff)):
+    if cloud():
+        return {'data':[r.to_dict() for r in store().records.order_by('version',direction='DESCENDING').stream()]}
     with closing(db()) as conn:
         return {'data':[json.loads(r[0]) for r in conn.execute('select payload from indicators order by version desc')]}
 
 
 @app.get(INTEL+'/broadcast-history')
 def history(actor=Depends(staff)):
+    if cloud():
+        fs=store()
+        rows=fs.events.order_by('version',direction='DESCENDING').stream()
+        return {'data':[{k:v for k,v in r.to_dict().items() if k!='payload'} for r in rows],
+                'pending_notifications':fs.jobs.count().get()[0][0].value}
     with closing(db()) as conn:
         return {'data':[dict(r) for r in conn.execute("""select version,actor,action,created,
                     json_extract(payload,'$.id') indicator_id,operation from events order by version desc""")],
@@ -288,6 +348,11 @@ def history(actor=Depends(staff)):
 
 @app.get(INTEL+'/{indicator_id}')
 def detail(indicator_id:str,actor=Depends(staff)):
+    if cloud():
+        row=store().records.document(digest(indicator_id)).get()
+        if not row.exists:
+            raise HTTPException(404,'Unknown indicator')
+        return {'data':row.to_dict()}
     with closing(db()) as conn:
         row=conn.execute('select payload from indicators where id=?',(indicator_id,)).fetchone()
         if not row:
@@ -310,6 +375,9 @@ def attest(x_firebase_appcheck:str=Header('')):
 @app.post(MOBILE+'/devices/register')
 def register(body:Registration,verified=Depends(attest)):
     token=secrets.token_urlsafe(40)
+    if cloud():
+        who=store().register(body.fcm_token,digest('Bearer '+token))
+        return {'data':{'device_id':who,'device_token':token}}
     with closing(db()) as conn,conn:
         row=conn.execute("""insert into devices(id,token,secret) values(?,?,?)
             on conflict(token) do update set secret=excluded.secret returning id""",
@@ -319,12 +387,16 @@ def register(body:Registration,verified=Depends(attest)):
 
 @app.get(MOBILE+'/intelligence/manifest')
 def manifest(who=Depends(device)):
+    if cloud():
+        return {'data':{'version':store().latest()}}
     with closing(db()) as conn:
         return {'data':{'version':latest(conn)}}
 
 
 @app.get(MOBILE+'/intelligence/updates')
 def updates(since_version:int=Query(0,ge=0),limit:int=Query(100,ge=1,le=500),who=Depends(device)):
+    if cloud():
+        return store().updates(since_version,limit)
     with closing(db()) as conn:
         conn.execute('begin')
         version=latest(conn)
@@ -339,6 +411,8 @@ def updates(since_version:int=Query(0,ge=0),limit:int=Query(100,ge=1,le=500),who
 
 @app.post(MOBILE+'/devices/sync-ack')
 def ack(body:Ack,who=Depends(device)):
+    if cloud():
+        return {'data':{'version':store().ack(who,body.version)}}
     with closing(db()) as conn,conn:
         if body.version>latest(conn):
             raise HTTPException(409,'Unknown version')

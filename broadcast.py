@@ -46,7 +46,7 @@ def cloud(path,body=None):
     headers={'Authorization':'Bearer '+key,
              'X-Investigator':hashlib.sha256(g.user['email'].encode()).hexdigest()}
     response=httpx.request('POST' if body else 'GET',base+'/api/v1/intelligence'+path,
-                           json=body,headers=headers,timeout=2 if status_only else 10,trust_env=False)
+                           json=body,headers=headers,timeout=5 if status_only else 90,trust_env=False)
     response.raise_for_status()
     return response.json()['data']
 

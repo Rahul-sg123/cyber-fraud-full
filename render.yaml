@@ -4,23 +4,19 @@ services:
     runtime: docker
     region: singapore
     branch: main
-    plan: starter
+    plan: free
     numInstances: 1
     dockerfilePath: ./Dockerfile.intelligence
     dockerContext: .
-    healthCheckPath: /healthz
+    healthCheckPath: /livez
     autoDeployTrigger: "off"
-    disk:
-      name: cyberguard-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
       - key: PORT
         value: "8080"
-      - key: INTELLIGENCE_DB
-        value: /data/intelligence.db
+      - key: INTELLIGENCE_STORAGE
+        value: firestore
       - key: CLOUD_INTELLIGENCE_API_KEY
-        sync: false
+        generateValue: true
       - key: FIREBASE_PROJECT_ID
         value: cyberguard-intelligence
       - key: FIREBASE_PROJECT_NUMBER

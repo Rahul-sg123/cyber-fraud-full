@@ -2,7 +2,7 @@ FROM python:3.11-slim
 WORKDIR /srv
 COPY requirements-cloud.txt .
 RUN pip install --no-cache-dir -r requirements-cloud.txt && useradd --uid 10001 --create-home guard && mkdir /data && chown guard /data
-COPY intel_schema.py cloud_api.py ./
+COPY intel_schema.py cloud_api.py firestore_store.py ./
 USER guard
 ENV INTELLIGENCE_DB=/data/intelligence.db
 EXPOSE 8080
